@@ -1,0 +1,15 @@
+# NVIDIA GPU build (Linux with an NVIDIA GPU, e.g. an AWS g4dn/g5 instance or an RTX machine).
+# On Linux, the default PyPI torch wheel is the CUDA build and bundles its own CUDA libraries, so no CUDA base image
+# is needed. The HOST needs a recent NVIDIA driver and the NVIDIA Container Toolkit (so Docker can pass the GPU in).
+FROM python:3.12-slim
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1 HF_HOME=/models DATA_DIR=/data
+
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+EXPOSE 8000
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,0 +1,47 @@
+# Start with ./run.sh (it reads USE_GPU from .env and picks the matching backend):
+#   USE_GPU=false -> backend-cpu  (backend/Dockerfile)
+#   USE_GPU=true  -> backend-gpu  (backend/Dockerfile.gpu, needs an NVIDIA GPU + NVIDIA Container Toolkit)
+
+x-backend: &backend
+  environment:
+    # EMBED_BACKEND: hash        # uncomment to skip the model (no real meaning; plumbing tests only)
+    EMBED_MODEL: google/embeddinggemma-2
+    MAX_UPLOAD_MB: 300           # per file
+    MAX_ZIP_MB: 1000             # all files inside one .zip, uncompressed
+  volumes:
+    - models:/models             # Hugging Face cache: the model downloads once, not on every rebuild
+    - ./data:/data               # YOUR uploads + the index, in the ./data folder next to this file
+  networks:
+    default:
+      aliases: [backend]         # the frontend's nginx talks to "backend", whichever variant is running
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/api/health')"]
+    interval: 10s
+    timeout: 5s
+    retries: 60                  # first start downloads the model
+
+services:
+  backend-cpu:
+    <<: *backend
+    profiles: ["cpu"]
+    build: { context: ./backend, dockerfile: Dockerfile }
+
+  backend-gpu:
+    <<: *backend
+    profiles: ["gpu"]
+    build: { context: ./backend, dockerfile: Dockerfile.gpu }
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8090:80"
+
+volumes:
+  models:
