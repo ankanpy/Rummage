@@ -1,0 +1,11 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+numpy>=1.26,<3
+pillow>=10
+pypdf>=5
+pypdfium2>=4
+sentence-transformers>=5.1
+transformers>=4.57
+torch>=2.4
+torchvision>=0.19
